@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { cancelarPedido, crearPedido } from "./actions";
-import { Banknote, CalendarDays, ClipboardList, Hash, Home, Package, ReceiptText, Save, Search, X } from "@/components/AppIcon";
+import { CalendarDays, ClipboardList, Home, Package, Save, Search, X } from "@/components/AppIcon";
+import { CalendarClock, Plus } from "@/components/AppIcon";
+import { SectionIcon } from "@/components/SectionIcon";
 import { ClienteSearchField } from "@/components/ClienteSearchField";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { Pagination } from "@/components/Pagination";
 import { listarClientesActivos } from "@/lib/clientes";
-import { dayMonthYearFormatter } from "@/lib/formatters";
+import { dayMonthYearFormatter, formatCantidadVenta } from "@/lib/formatters";
+import { PedidoProductosFields } from "@/components/PedidoProductosFields";
+import { EntregarPedidoForm } from "@/components/EntregarPedidoForm";
 import { obtenerPedidosPage } from "@/lib/pedidos";
 import { listarProductosActivos } from "@/lib/productos";
 import { dateInputValue } from "@/lib/timezone";
@@ -14,16 +18,6 @@ export const dynamic = "force-dynamic";
 const pageSize = 6;
 
 const date = dayMonthYearFormatter;
-const today = dateInputValue();
-
-function orderLink(path: string, pedido: { clienteId: number; productoId: number; piezas: number }) {
-  const params = new URLSearchParams({
-    clienteId: String(pedido.clienteId),
-    productoId: String(pedido.productoId),
-    piezas: String(pedido.piezas)
-  });
-  return `${path}?${params.toString()}`;
-}
 
 export default async function PedidosPage({ searchParams }: { searchParams: Promise<{ page?: string; q?: string }> }) {
   const params = await searchParams;
@@ -35,12 +29,10 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
   return (
     <main className="app-page">
       <header className="flex items-center gap-4 rounded-[2rem] bg-white p-4 shadow-sm">
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]" aria-hidden="true">
-          <CalendarDays className="size-7" />
-        </span>
+        <SectionIcon icon={CalendarClock} accent={Plus} tone="teal" />
         <div className="min-w-0 flex-1">
-          <p className="ui-label">Encargos</p>
-          <h1 className="truncate text-3xl font-bold text-[var(--brand)]">Pedidos</h1>
+          <p className="ui-label">Agenda de ventas</p>
+          <h1 className="truncate text-3xl font-bold text-[var(--brand)]">Agendar venta</h1>
         </div>
         <Link className="ui-icon-button" href="/" aria-label="Inicio" title="Inicio">
           <Home aria-hidden="true" className="size-5" />
@@ -49,44 +41,18 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
 
       <form action={crearPedido} className="grid gap-4 rounded-[2rem] bg-white p-5 shadow-sm">
         <div>
-          <p className="ui-label">Nuevo pedido</p>
-          <h2 className="text-xl font-bold text-[var(--brand)]">¿Qué te encargaron?</h2>
+          <p className="ui-label">Venta programada</p>
+          <h2 className="text-xl font-bold text-[var(--brand)]">¿Qué venta quieres agendar?</h2>
         </div>
 
         <ClienteSearchField clientes={clientes} />
 
+        <PedidoProductosFields productos={productos.map((producto) => ({ id: producto.id, nombre: producto.nombre, precioVenta: Number(producto.precioVenta) }))} />
         <div>
-          <label className="ui-label inline-flex items-center gap-1" htmlFor="productoId">
-            Producto <Package aria-hidden="true" className="size-4" />
+          <label className="ui-label inline-flex items-center gap-1" htmlFor="fechaEntrega">
+            Fecha de entrega <CalendarDays aria-hidden="true" className="size-4" />
           </label>
-          <select className="ui-input mt-2" id="productoId" name="productoId" required>
-            <option value="">Selecciona producto</option>
-            {productos.map((producto) => (
-              <option key={producto.id} value={producto.id}>
-                {producto.nombre}
-              </option>
-            ))}
-          </select>
-          {productos.length === 0 ? (
-            <Link className="mt-2 inline-block text-sm font-bold text-[var(--primary)]" href="/productos">
-              Agregar productos
-            </Link>
-          ) : null}
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="ui-label inline-flex items-center gap-1" htmlFor="piezas">
-              Piezas <Hash aria-hidden="true" className="size-4" />
-            </label>
-            <input className="ui-input mt-2" id="piezas" inputMode="numeric" min="1" name="piezas" placeholder="1" required type="number" />
-          </div>
-          <div>
-            <label className="ui-label inline-flex items-center gap-1" htmlFor="fechaEntrega">
-              Para cuando <CalendarDays aria-hidden="true" className="size-4" />
-            </label>
-            <input className="ui-input mt-2" defaultValue={today} id="fechaEntrega" name="fechaEntrega" required type="date" />
-          </div>
+          <input className="ui-input mt-2" defaultValue={dateInputValue()} id="fechaEntrega" name="fechaEntrega" required type="date" />
         </div>
 
         <div>
@@ -98,23 +64,26 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
 
         <button className="ui-button-primary gap-2" type="submit">
           <Save aria-hidden="true" className="size-5" />
-          Guardar pedido
+          Agendar venta
         </button>
       </form>
 
-      <section className="grid gap-4" aria-label="Pedidos pendientes">
+      <section className="grid gap-4" aria-label="Ventas pendientes de entrega">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-[var(--brand)]">Pendientes</h2>
-          <ClipboardList aria-hidden="true" className="size-6 text-[var(--primary)]" />
+          <h2 className="text-xl font-bold text-[var(--brand)]">Pendientes de entrega</h2>
+          <div className="flex items-center gap-2">
+            <Link className="ui-button-compact" href="/pedidos/entregados">Ventas entregadas</Link>
+            <ClipboardList aria-hidden="true" className="size-6 text-[var(--primary)]" />
+          </div>
         </div>
         <form className="flex gap-3 rounded-[1.75rem] bg-white p-3 shadow-sm" action="/pedidos">
-          <input className="ui-input" defaultValue={q} name="q" placeholder="Buscar pedido" />
+          <input className="ui-input" defaultValue={q} name="q" placeholder="Buscar venta agendada" />
           <button className="ui-button-secondary min-h-14 px-4" type="submit" aria-label="Filtrar" title="Filtrar">
             <Search aria-hidden="true" className="size-5" />
           </button>
         </form>
         {pedidos.length === 0 ? (
-          <p className="rounded-[1.75rem] bg-white p-4 text-[var(--text-muted)] shadow-sm">No hay pedidos pendientes.</p>
+          <p className="rounded-[1.75rem] bg-white p-4 text-[var(--text-muted)] shadow-sm">No hay ventas agendadas pendientes de entrega.</p>
         ) : (
           pedidos.map((pedido) => (
             <article className="rounded-[1.75rem] bg-white p-5 shadow-sm" key={pedido.id}>
@@ -125,9 +94,13 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   </span>
                   <div className="min-w-0">
                     <h3 className="truncate font-bold text-[var(--text-main)]">{pedido.cliente.nombre}</h3>
-                    <p className="ui-label">
-                      {pedido.producto.nombre} x {pedido.piezas}
-                    </p>
+                    <div className="grid gap-1">
+                      {pedido.productos.map((producto) => (
+                        <p className="ui-label" key={producto.id}>
+                          {producto.nombre} · {formatCantidadVenta(producto.piezas, producto.piezasPorUnidad)}
+                        </p>
+                      ))}
+                    </div>
                     {pedido.notas ? <p className="mt-2 text-sm text-[var(--text-muted)]">{pedido.notas}</p> : null}
                   </div>
                 </div>
@@ -135,15 +108,10 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   {date.format(pedido.fechaEntrega)}
                 </p>
               </div>
-              <div className="mt-5 grid gap-2 rounded-[1.5rem] bg-[var(--app-bg)] p-3 sm:grid-cols-3">
-                <Link className="ui-button-compact gap-2" href={orderLink("/ventas", pedido)}>
-                  <Banknote aria-hidden="true" className="size-4" />
-                  Venta
-                </Link>
-                <Link className="ui-button-compact gap-2" href={orderLink("/fiados", pedido)}>
-                  <ReceiptText aria-hidden="true" className="size-4" />
-                  Crédito
-                </Link>
+              <div className="mt-5 grid gap-2 rounded-[1.5rem] bg-[var(--app-bg)] p-3 sm:grid-cols-2">
+                <p className="ui-label sm:col-span-2">Al entregarla, se registrará un solo ticket con todos estos productos.</p>
+                <EntregarPedidoForm pedidoId={pedido.id} cliente={pedido.cliente.nombre} />
+                <Link className="ui-button-compact" href={`/pedidos/${pedido.id}/editar`}>Modificar entrega</Link>
                 <form action={cancelarPedido}>
                   <input name="pedidoId" type="hidden" value={pedido.id} />
                   <ConfirmSubmitButton

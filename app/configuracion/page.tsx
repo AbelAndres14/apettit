@@ -2,7 +2,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { ConfigAccordionItem } from "./ConfigAccordionItem";
 import { cambiarPasswordAdmin, guardarConfiguracion } from "./actions";
-import { ClipboardList, CreditCard, Hash, Home, ImageIcon, KeyRound, Landmark, Save, Settings, Store, Tags, User } from "@/components/AppIcon";
+import { ClipboardList, CreditCard, Hash, Home, ImageIcon, KeyRound, Landmark, Save, Settings, Sparkles, Store, Tags, User } from "@/components/AppIcon";
+import { SectionIcon } from "@/components/SectionIcon";
 import { getConfiguracion } from "@/lib/configuracion";
 import { db } from "@/lib/db";
 import { shortDateTimeFormatter } from "@/lib/formatters";
@@ -32,9 +33,7 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
   return (
     <main className="app-page">
       <header className="flex items-center gap-4 rounded-[2rem] bg-white p-4 shadow-sm">
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]" aria-hidden="true">
-          <Settings className="size-7" />
-        </span>
+        <SectionIcon icon={Settings} accent={Sparkles} tone="violet" />
         <div className="min-w-0 flex-1">
           <p className="ui-label">Sistema</p>
           <h1 className="truncate text-3xl font-bold text-[var(--brand)]">Configuración</h1>

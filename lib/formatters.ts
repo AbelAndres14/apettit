@@ -21,3 +21,19 @@ export function formatPercent(value: number, total: number) {
 export function formatTicketId(id: number) {
   return String(id).padStart(6, "0");
 }
+
+export function formatPiezas(cantidad: number) {
+  const piezas = `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"}`;
+  if (cantidad > 0 && cantidad % 12 === 0) {
+    const docenas = cantidad / 12;
+    return `${piezas} (${docenas} ${docenas === 1 ? "docena" : "docenas"})`;
+  }
+  return piezas;
+}
+
+export function formatCantidadVenta(cantidad: number, piezasPorUnidad = 1) {
+  if (piezasPorUnidad === 12) {
+    return `${cantidad} ${cantidad === 1 ? "docena" : "docenas"} (${cantidad * 12} piezas)`;
+  }
+  return formatPiezas(cantidad * piezasPorUnidad);
+}

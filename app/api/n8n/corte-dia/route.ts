@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { fullDateFormatter, moneyFormatter } from "@/lib/formatters";
 import { todayRange } from "@/lib/timezone";
+import { obtenerPiezasVendidas } from "@/lib/ventas";
 
 export const dynamic = "force-dynamic";
 
@@ -23,13 +24,10 @@ export async function GET(request: NextRequest) {
       where: { fecha: rangoHoy, estado: { not: "CANCELADA" } },
       select: { id: true, total: true, estado: true }
     }),
-    db.detalleVenta.aggregate({
-      where: { venta: { fecha: rangoHoy, estado: { not: "CANCELADA" } } },
-      _sum: { cantidad: true }
-    }),
+    obtenerPiezasVendidas({ fecha: rangoHoy, estado: { not: "CANCELADA" } }),
     db.pago.groupBy({
       by: ["metodo"],
-      where: { fecha: rangoHoy },
+      where: { fecha: rangoHoy, venta: { estado: { not: "CANCELADA" } } },
       _sum: { monto: true }
     }),
     db.venta.aggregate({
@@ -37,7 +35,7 @@ export async function GET(request: NextRequest) {
       _sum: { total: true }
     }),
     db.venta.aggregate({
-      where: { cambioPendiente: true },
+      where: { cambioPendiente: true, estado: { not: "CANCELADA" } },
       _sum: { cambioMonto: true }
     })
   ]);
@@ -52,7 +50,7 @@ export async function GET(request: NextRequest) {
     fecha: date.format(new Date()),
     ventas: {
       cantidad: ventas.length,
-      piezas: piezas._sum.cantidad || 0,
+      piezas,
       total: ventas.reduce((sum, venta) => sum + Number(venta.total), 0),
       totalFormato: money.format(ventas.reduce((sum, venta) => sum + Number(venta.total), 0))
     },
@@ -75,7 +73,7 @@ export async function GET(request: NextRequest) {
     mensaje: [
       `Corte de caja - ${date.format(new Date())}`,
       `Ventas: ${ventas.length}`,
-      `Piezas vendidas: ${piezas._sum.cantidad || 0}`,
+      `Piezas vendidas: ${piezas}`,
       `Cobrado: ${money.format(cobrado)}`,
       `Efectivo: ${money.format(Number(efectivo))}`,
       `Transferencia: ${money.format(Number(transferencia))}`,

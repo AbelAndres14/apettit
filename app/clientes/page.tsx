@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ChartNoAxesColumnIncreasing, FileText, Home, Pencil, Phone, Save, Search, User, Users } from "@/components/AppIcon";
+import { ChartNoAxesColumnIncreasing, ContactRound, FileText, Home, Pencil, Phone, Save, Search, Sparkles, User, Users } from "@/components/AppIcon";
+import { SectionIcon } from "@/components/SectionIcon";
 import { crearCliente } from "./actions";
 import { EliminarClienteButton } from "@/components/EliminarClienteButton";
 import { Pagination } from "@/components/Pagination";
@@ -19,9 +20,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
   return (
     <main className="app-page">
       <header className="flex items-center gap-4 rounded-[2rem] bg-white p-4 shadow-sm">
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]" aria-hidden="true">
-          <Users className="size-7" />
-        </span>
+        <SectionIcon icon={ContactRound} accent={Sparkles} tone="blue" />
         <div className="min-w-0 flex-1">
           <p className="ui-label">Personas</p>
           <h1 className="truncate text-3xl font-bold text-[var(--brand)]">Clientes</h1>

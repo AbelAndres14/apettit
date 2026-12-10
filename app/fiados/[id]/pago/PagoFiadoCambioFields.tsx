@@ -36,12 +36,22 @@ export function PagoFiadoCambioFields({ pendiente }: { pendiente: number }) {
         />
       </div>
 
-      <fieldset className="grid grid-cols-2 gap-3">
-        <legend className="ui-label col-span-2">Tipo de pago</legend>
+      <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <legend className="ui-label col-span-2 sm:col-span-4">Tipo de pago</legend>
         <label className="ui-button-secondary">
           <input className="mr-2" checked={metodo === "EFECTIVO"} name="metodo" type="radio" value="EFECTIVO" onChange={(event) => setMetodo(event.target.value)} />
           <Banknote aria-hidden="true" className="mr-2 size-4" />
           Efectivo
+        </label>
+        <label className="ui-button-secondary">
+          <input className="mr-2" checked={metodo === "TARJETA"} name="metodo" type="radio" value="TARJETA" onChange={(event) => { setMetodo(event.target.value); setDeboCambio(false); }} />
+          <CreditCard aria-hidden="true" className="mr-2 size-4" />
+          Tarjeta
+        </label>
+        <label className="ui-button-secondary">
+          <input className="mr-2" checked={metodo === "OTRO"} name="metodo" type="radio" value="OTRO" onChange={(event) => { setMetodo(event.target.value); setDeboCambio(false); }} />
+          <Wallet aria-hidden="true" className="mr-2 size-4" />
+          Otro
         </label>
         <label className="ui-button-secondary">
           <input

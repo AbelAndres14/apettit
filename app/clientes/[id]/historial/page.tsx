@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import { ArrowLeft, Banknote, CalendarDays, Check, ReceiptText, TrendingUp, Wallet } from "@/components/AppIcon";
+import { NotebookTabs } from "@/components/AppIcon";
+import { SectionIcon } from "@/components/SectionIcon";
 import { db } from "@/lib/db";
-import { formatTicketId, mediumDateFormatter, moneyFormatter } from "@/lib/formatters";
+import { formatCantidadVenta, formatTicketId, mediumDateFormatter, moneyFormatter } from "@/lib/formatters";
 import { cambioPendienteVentas, saldoVenta, saldoVentas } from "@/lib/saldos";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +37,7 @@ export default async function HistorialClientePage({ params }: { params: Promise
   if (!cliente) notFound();
 
   const pagos = await db.pago.findMany({
-    where: { venta: { clienteId: cliente.id } },
+    where: { venta: { clienteId: cliente.id, estado: { not: "CANCELADA" } } },
     include: { venta: { include: { detalles: { include: { producto: true } } } } },
     orderBy: { fecha: "desc" }
   });
@@ -62,7 +64,9 @@ export default async function HistorialClientePage({ params }: { params: Promise
       fecha: venta.fecha,
       Icon: venta.estado === "PAGADA" ? ReceiptText : ReceiptText,
       titulo: `${venta.estado === "PAGADA" ? "Venta" : "Crédito"} ticket ID ${ticketId(venta.id)}`,
-      detalle: venta.detalles[0] ? `${venta.detalles[0].producto.nombre} x ${venta.detalles[0].cantidad}` : venta.observaciones || "Venta",
+      detalle: venta.detalles.length
+        ? venta.detalles.map((detalle) => `${detalle.producto.nombre} · ${formatCantidadVenta(detalle.cantidad, detalle.piezasPorUnidad)}`).join(", ")
+        : venta.observaciones || "Venta",
       monto: Number(venta.total),
       pendiente: saldoVenta(venta),
       mostrarNegativo: false,
@@ -74,7 +78,9 @@ export default async function HistorialClientePage({ params }: { params: Promise
       fecha: pago.fecha,
       Icon: Check,
       titulo: `Pago ID ${ticketId(pago.id)} - ticket ID ${ticketId(pago.ventaId)}`,
-      detalle: `${pago.metodo.toLowerCase()} - ${pago.venta.detalles[0]?.producto.nombre || pago.venta.observaciones || "Pago"}`,
+      detalle: `${pago.metodo.toLowerCase()} - ${pago.venta.detalles.length
+        ? pago.venta.detalles.map((detalle) => detalle.producto.nombre).join(", ")
+        : pago.venta.observaciones || "Pago"}`,
       monto: -Number(pago.monto),
       pendiente: 0,
       mostrarNegativo: false,
@@ -119,9 +125,7 @@ export default async function HistorialClientePage({ params }: { params: Promise
   return (
     <main className="app-page">
       <header className="flex items-center gap-4 rounded-[2rem] bg-white p-4 shadow-sm">
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]" aria-hidden="true">
-          <TrendingUp className="size-7" />
-        </span>
+        <SectionIcon icon={NotebookTabs} accent={TrendingUp} tone="violet" />
         <div className="min-w-0 flex-1">
           <p className="ui-label">Historial de cliente</p>
           <h1 className="truncate text-3xl font-bold text-[var(--brand)]">{cliente.nombre}</h1>

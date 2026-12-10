@@ -10,13 +10,13 @@ export async function entregarCambio(formData: FormData) {
   if (!Number.isInteger(ventaId) || ventaId <= 0) redirect("/cambios");
 
   const venta = await db.venta.findFirst({
-    where: { id: ventaId, cambioPendiente: true },
+    where: { id: ventaId, cambioPendiente: true, estado: { not: "CANCELADA" } },
     include: { cliente: true }
   });
 
   if (venta) {
     await db.venta.update({
-      where: { id: venta.id },
+      where: { id: venta.id, estado: { not: "CANCELADA" } },
       data: { cambioPendiente: false, cambioMonto: 0 }
     });
     await registrarLog({

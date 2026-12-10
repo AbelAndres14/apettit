@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { entregarCambio } from "./actions";
-import { CalendarDays, Home, ReceiptText, Wallet } from "@/components/AppIcon";
+import { ArrowLeftRight, CalendarDays, Home, ReceiptText, Wallet } from "@/components/AppIcon";
+import { SectionIcon } from "@/components/SectionIcon";
 import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { db } from "@/lib/db";
-import { formatTicketId, mediumDateFormatter, moneyFormatter } from "@/lib/formatters";
+import { formatCantidadVenta, formatTicketId, mediumDateFormatter, moneyFormatter } from "@/lib/formatters";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ const ticketId = formatTicketId;
 
 export default async function CambiosPage() {
   const cambios = await db.venta.findMany({
-    where: { cambioPendiente: true, cambioMonto: { gt: 0 } },
+    where: { cambioPendiente: true, cambioMonto: { gt: 0 }, estado: { not: "CANCELADA" } },
     include: { cliente: true, detalles: { include: { producto: true } } },
     orderBy: { fecha: "asc" }
   });
@@ -22,9 +23,7 @@ export default async function CambiosPage() {
   return (
     <main className="app-page">
       <header className="flex items-center gap-4 rounded-[2rem] bg-white p-4 shadow-sm">
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-700" aria-hidden="true">
-          <Wallet className="size-7" />
-        </span>
+        <SectionIcon icon={ArrowLeftRight} accent={Wallet} tone="amber" />
         <div className="min-w-0 flex-1">
           <p className="ui-label">Pendientes por entregar</p>
           <h1 className="truncate text-3xl font-bold text-[var(--brand)]">Cambios</h1>
@@ -45,7 +44,7 @@ export default async function CambiosPage() {
         ) : (
           cambios.map((venta) => {
             const detalle = venta.detalles[0];
-            const producto = detalle ? `${detalle.producto.nombre} x ${detalle.cantidad}` : venta.observaciones || "Venta";
+            const producto = detalle ? `${detalle.producto.nombre} · ${formatCantidadVenta(detalle.cantidad, detalle.piezasPorUnidad)}` : venta.observaciones || "Venta";
 
             return (
               <article className="rounded-[1.75rem] bg-white p-4 shadow-sm" key={venta.id}>

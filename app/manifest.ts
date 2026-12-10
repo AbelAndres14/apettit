@@ -9,25 +9,28 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
   return {
     name: negocioNombre,
     short_name: negocioNombre,
-    description: `Ventas, créditos, pedidos y cobros para ${negocioNombre}`,
+    description: `Ventas, pedidos y cobros para ${negocioNombre}`,
     start_url: "/",
     display: "standalone",
-    background_color: "#fffaf3",
-    theme_color: "#faf9f6",
+    background_color: "#f2f5fb",
+    theme_color: "#f2f5fb",
     icons: [
       {
-        src: "/api/logo",
+        src: "/app-icon-192.png",
         sizes: "192x192",
+        type: "image/png",
         purpose: "any"
       },
       {
-        src: "/api/logo",
+        src: "/app-icon-512.png",
         sizes: "512x512",
-        purpose: "any"
+        type: "image/png",
+        purpose: "any maskable"
       },
       {
-        src: "/api/logo",
-        sizes: "512x512",
+        src: "/app-icon.svg",
+        sizes: "any",
+        type: "image/svg+xml",
         purpose: "maskable"
       }
     ]

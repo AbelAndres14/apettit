@@ -1,7 +1,9 @@
 import { db } from "./db";
+import { EstadoPedido } from "@prisma/client";
 import { shortDayFormatter } from "./formatters";
 import { saldoVenta, saldoVentas } from "./saldos";
 import { dateInputValue, parseDateInput } from "./timezone";
+import { totalPiezasDetalle } from "./unidades-producto";
 
 export async function obtenerReporteData(params: { desde?: string; hasta?: string }) {
   const defaultHasta = new Date();
@@ -13,13 +15,13 @@ export async function obtenerReporteData(params: { desde?: string; hasta?: strin
   const days = Math.max(1, Math.min(60, Math.ceil((until.getTime() - since.getTime()) / 86400000) + 1));
   const range = { gte: since, lte: until };
 
-  const [ventas, pagos, detalles, ventasPendientes, cambiosPendientes] = await Promise.all([
+  const [ventas, pagos, detalles, ventasPendientes, cambiosPendientes, pedidosEntregados] = await Promise.all([
     db.venta.findMany({
       where: { fecha: range, estado: { not: "CANCELADA" } },
-      include: { cliente: true, pagos: true },
+      include: { cliente: true, pagos: true, detalles: { include: { producto: true } } },
       orderBy: { fecha: "asc" }
     }),
-    db.pago.findMany({ where: { fecha: range }, orderBy: { fecha: "asc" } }),
+    db.pago.findMany({ where: { fecha: range, venta: { estado: { not: "CANCELADA" } } }, orderBy: { fecha: "asc" } }),
     db.detalleVenta.findMany({
       where: { venta: { fecha: range, estado: { not: "CANCELADA" } } }
     }),
@@ -28,16 +30,22 @@ export async function obtenerReporteData(params: { desde?: string; hasta?: strin
       include: { cliente: true, pagos: true }
     }),
     db.venta.findMany({
-      where: { cambioPendiente: true, cambioMonto: { gt: 0 } },
+      where: { cambioPendiente: true, cambioMonto: { gt: 0 }, estado: { not: "CANCELADA" } },
       include: { cliente: true },
       orderBy: { fecha: "asc" },
       take: 8
+    }),
+    db.pedido.findMany({
+      where: { estado: EstadoPedido.ENTREGADO, entregadoEn: range },
+      include: { cliente: true, producto: true, venta: { include: { pagos: true } } },
+      orderBy: { entregadoEn: "desc" },
+      take: 100
     })
   ]);
 
   const totalVentas = ventas.reduce((sum, venta) => sum + Number(venta.total), 0);
   const cobrado = pagos.reduce((sum, pago) => sum + Number(pago.monto), 0);
-  const piezasVendidas = detalles.reduce((sum, detalle) => sum + detalle.cantidad, 0);
+  const piezasVendidas = detalles.reduce((sum, detalle) => sum + totalPiezasDetalle(detalle), 0);
   const creditoGenerado = saldoVentas(ventas);
   const deudaTotal = saldoVentas(ventasPendientes);
   const totalCambiosPendientes = cambiosPendientes.reduce((sum, venta) => sum + Number(venta.cambioMonto), 0);
@@ -63,21 +71,6 @@ export async function obtenerReporteData(params: { desde?: string; hasta?: strin
     return { label: shortDayFormatter.format(date), total };
   }).filter((item) => item.total > 0);
   const maxPagoDia = Math.max(...pagosPorDia.map((item) => item.total), 0);
-
-  const clientes = new Map<number, { nombre: string; compras: number; total: number }>();
-  for (const venta of ventas) {
-    const actual = clientes.get(venta.clienteId) || { nombre: venta.cliente.nombre, compras: 0, total: 0 };
-    clientes.set(venta.clienteId, {
-      nombre: actual.nombre,
-      compras: actual.compras + 1,
-      total: actual.total + Number(venta.total)
-    });
-  }
-  const topClientes = [...clientes.values()]
-    .map((data) => ({ promedio: data.total / data.compras, ...data }))
-    .sort((a, b) => b.total - a.total)
-    .slice(0, 5);
-  const maxCliente = Math.max(...topClientes.map((item) => item.total), 0);
 
   const pagosPorMetodo = ["EFECTIVO", "TRANSFERENCIA"].map((metodo) => ({
     metodo,
@@ -105,15 +98,14 @@ export async function obtenerReporteData(params: { desde?: string; hasta?: strin
     efectivo,
     efectivoPct,
     listaDeudores,
-    maxCliente,
     maxDia,
     maxPagoDia,
     pagosPorDia,
     pagosPorMetodo,
+    pedidosEntregados,
     piezasVendidas,
     since,
     ticketPromedio,
-    topClientes,
     totalCambiosPendientes,
     totalPorMetodo,
     totalVentas,

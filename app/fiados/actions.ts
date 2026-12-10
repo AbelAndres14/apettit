@@ -4,15 +4,22 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auditMoney, auditTicketId, registrarLog } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { cambiarVentaEnPapelera } from "@/lib/papelera-ventas";
 import { saldoVenta } from "@/lib/saldos";
 import { registrarVenta } from "@/lib/ventas";
 import { fiadoSchema, pagoFiadoSchema } from "@/lib/validators/fiados";
+import { resolverClienteId } from "@/lib/clientes";
 
 export async function registrarFiado(formData: FormData) {
+  const clienteId = await resolverClienteId(formData);
   const fiado = fiadoSchema.parse({
-    clienteId: formData.get("clienteId"),
+    clienteId,
     productoId: formData.get("productoId"),
     piezas: formData.get("piezas"),
+    abonoInicial: formData.get("abonoInicial"),
+    metodoPago: formData.get("metodoPago"),
+    fechaEntrega: formData.get("fechaEntrega"),
+    pedidoId: formData.get("pedidoId"),
     fecha: formData.get("fecha")
   });
 
@@ -28,11 +35,12 @@ export async function registrarFiado(formData: FormData) {
     accion: "crear",
     entidad: "Crédito",
     entidadId: creada.id,
-    detalle: `Cliente: ${cliente?.nombre || fiado.clienteId} | Ticket ID ${auditTicketId(creada.id)} | Producto: ${producto?.nombre || fiado.productoId} x ${fiado.piezas} | Total crédito: ${auditMoney.format(Number(creada.total))}`
+    detalle: `Cliente: ${cliente?.nombre || fiado.clienteId} | Ticket ID ${auditTicketId(creada.id)} | Producto: ${producto?.nombre || fiado.productoId} x ${fiado.piezas} | Total: ${auditMoney.format(Number(creada.total))} | Abono inicial: ${auditMoney.format(fiado.abonoInicial)} | Método: ${fiado.metodoPago} | Saldo: ${auditMoney.format(Number(creada.total) - fiado.abonoInicial)}`
   });
 
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   revalidatePath("/fiados");
+  if (creada.estado === "PAGADA") redirect("/ventas?guardado=credito-pagado");
   redirect("/fiados?guardado=credito");
 }
 
@@ -46,7 +54,7 @@ export async function registrarPagoFiado(formData: FormData) {
   });
 
   const venta = await db.venta.findUniqueOrThrow({
-    where: { id: pago.ventaId },
+    where: { id: pago.ventaId, estado: { in: ["FIADA", "PARCIAL"] } },
     include: { cliente: true, detalles: { include: { producto: true } }, pagos: true }
   });
   const pendiente = saldoVenta(venta);
@@ -56,7 +64,7 @@ export async function registrarPagoFiado(formData: FormData) {
   const [pagoCreado] = await db.$transaction([
     db.pago.create({ data: { ventaId: venta.id, monto, metodo: pago.metodo, fecha: new Date() } }),
     db.venta.update({
-      where: { id: venta.id },
+      where: { id: venta.id, estado: { in: ["FIADA", "PARCIAL"] } },
       data: { estado: pendiente - monto <= 0 ? "PAGADA" : "PARCIAL", cambioPendiente: cambioMonto > 0 || venta.cambioPendiente, cambioMonto: { increment: cambioMonto } }
     })
   ]);
@@ -69,8 +77,9 @@ export async function registrarPagoFiado(formData: FormData) {
 
   revalidatePath("/");
   revalidatePath("/fiados");
+  revalidatePath("/pedidos/entregados");
   revalidatePath(`/clientes/${venta.clienteId}/estado`);
-  redirect(`/clientes/${venta.clienteId}/estado?guardado=pago`);
+  redirect(formData.get("volver") === "entregados" ? "/pedidos/entregados?guardado=pago" : `/clientes/${venta.clienteId}/estado?guardado=pago`);
 }
 
 export async function liquidarDeudaCliente(formData: FormData) {
@@ -92,7 +101,7 @@ export async function liquidarDeudaCliente(formData: FormData) {
     totalLiquidado += pendiente;
     return [
       db.pago.create({ data: { ventaId: venta.id, monto: pendiente, metodo, fecha: new Date() } }),
-      db.venta.update({ where: { id: venta.id }, data: { estado: "PAGADA" } })
+      db.venta.update({ where: { id: venta.id, estado: { in: ["FIADA", "PARCIAL"] } }, data: { estado: "PAGADA" } })
     ];
   });
 
@@ -117,31 +126,19 @@ export async function eliminarFiado(formData: FormData) {
   const confirmacion = formData.get("confirmacion");
 
   if (!Number.isInteger(ventaId) || ventaId <= 0 || confirmacion !== "CONFIRMAR") {
-    redirect("/fiados");
+    return { ok: false };
   }
 
-  const venta = await db.venta.findFirst({
-    where: { id: ventaId, estado: { in: ["FIADA", "PARCIAL"] } },
-    include: { cliente: true, detalles: { include: { producto: true } } }
-  });
-
-  if (venta) {
-    await db.$transaction([
-      db.pago.deleteMany({ where: { ventaId: venta.id } }),
-      db.detalleVenta.deleteMany({ where: { ventaId: venta.id } }),
-      db.venta.delete({ where: { id: venta.id } })
-    ]);
-    await registrarLog({
-      accion: "eliminar",
-      entidad: "Crédito",
-      entidadId: venta.id,
-      detalle: `Cliente: ${venta.cliente.nombre} | Ticket ID ${auditTicketId(venta.id)} | Producto: ${venta.detalles[0]?.producto.nombre || "Venta"} | Total eliminado: ${auditMoney.format(Number(venta.total))}`
-    });
-  }
+  // Los créditos usan la misma papelera que las ventas: desaparecen de
+  // pendientes, conservan sus pagos y pueden recuperarse desde el historial.
+  const eliminada = await cambiarVentaEnPapelera(ventaId, false);
+  if (!eliminada) return { ok: false };
 
   revalidatePath("/");
   revalidatePath("/fiados");
   revalidatePath("/clientes");
   revalidatePath("/reportes");
-  redirect("/fiados?guardado=eliminado");
+  revalidatePath("/ventas");
+  revalidatePath("/ventas/eliminadas");
+  return { ok: true };
 }

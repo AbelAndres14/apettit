@@ -13,20 +13,27 @@ const messages: Record<string, string> = {
   eliminado: "Crédito eliminado correctamente.",
   liquidado: "Deuda liquidada correctamente.",
   pago: "Pago registrado correctamente.",
-  pedido: "Pedido guardado correctamente.",
+  pedido: "Venta agendada correctamente.",
   "pedido-cancelado": "Pedido cancelado correctamente.",
+  "pedido-entregado": "Venta registrada y pagada al entregar.",
+  "pedido-eliminado": "Pedido enviado al historial de eliminados.",
+  "pedido-restaurado": "Pedido recuperado correctamente.",
+  "entrega-modificada": "Fecha de entrega actualizada.",
+  "credito-pagado": "Abono registrado. La venta quedó pagada por completo.",
   producto: "Producto guardado correctamente.",
-  venta: "Venta guardada correctamente."
+  venta: "Venta guardada correctamente.",
+  "venta-eliminada": "Venta enviada al historial de eliminadas.",
+  "venta-restaurada": "Venta recuperada correctamente."
 };
 
 export function AppToast() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const guardado = searchParams.get("guardado");
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    const key = searchParams.get("guardado");
-    const nextMessage = key ? messages[key] : "";
+    const nextMessage = guardado ? messages[guardado] : "";
     if (!nextMessage) return;
 
     setMessage(nextMessage);
@@ -34,10 +41,13 @@ export function AppToast() {
     params.delete("guardado");
     const query = params.toString();
     window.history.replaceState(null, "", `${pathname}${query ? `?${query}` : ""}`);
+  }, [guardado, pathname, searchParams]);
 
-    const timeout = window.setTimeout(() => setMessage(""), 3200);
+  useEffect(() => {
+    if (!message) return;
+    const timeout = window.setTimeout(() => setMessage(""), 3000);
     return () => window.clearTimeout(timeout);
-  }, [pathname, searchParams]);
+  }, [message]);
 
   if (!message) return null;
 

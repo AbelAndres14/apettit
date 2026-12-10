@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { crearProducto } from "./actions";
-import { HandCoins, Home, Package, Save, Search, Tags } from "@/components/AppIcon";
+import { HandCoins, Home, Package, Pencil, Save, Search, Tags } from "@/components/AppIcon";
+import { ShoppingBasket } from "@/components/AppIcon";
+import { SectionIcon } from "@/components/SectionIcon";
 import { Pagination } from "@/components/Pagination";
 import { db } from "@/lib/db";
 import { moneyFormatter } from "@/lib/formatters";
@@ -36,9 +38,7 @@ export default async function ProductosPage({ searchParams }: { searchParams: Pr
   return (
     <main className="app-page">
       <header className="flex items-center gap-4 rounded-[2rem] bg-white p-4 shadow-sm">
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]" aria-hidden="true">
-          <Package className="size-7" />
-        </span>
+        <SectionIcon icon={ShoppingBasket} accent={Tags} tone="amber" />
         <div className="min-w-0 flex-1">
           <p className="ui-label">Catálogo</p>
           <h1 className="truncate text-3xl font-bold text-[var(--brand)]">Productos</h1>
@@ -105,9 +105,14 @@ export default async function ProductosPage({ searchParams }: { searchParams: Pr
                 </span>
                 <h3 className="truncate font-bold text-[var(--text-main)]">{producto.nombre}</h3>
               </div>
-              <p className="rounded-full bg-[var(--primary-soft)] px-3 py-1 text-sm font-bold text-[var(--primary)]">
-                {money.format(Number(producto.precioVenta))}
-              </p>
+              <div className="flex shrink-0 items-center gap-2">
+                <p className="rounded-full bg-[var(--primary-soft)] px-3 py-1 text-sm font-bold text-[var(--primary)]">
+                  {money.format(Number(producto.precioVenta))}
+                </p>
+                <Link className="ui-icon-button" href={`/productos/${producto.id}/editar`} aria-label={`Editar ${producto.nombre}`} title="Editar producto">
+                  <Pencil aria-hidden="true" className="size-5" />
+                </Link>
+              </div>
             </article>
           ))
         )}

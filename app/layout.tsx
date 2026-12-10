@@ -14,25 +14,28 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     title: negocioNombre,
-    description: `Ventas, créditos, pedidos y cobros para ${negocioNombre}`,
+    description: `Ventas, pedidos y cobros para ${negocioNombre}`,
     applicationName: negocioNombre,
     manifest: "/manifest.webmanifest",
+    icons: {
+      apple: "/apple-touch-icon.png",
+      icon: [
+        { url: "/app-icon.svg", type: "image/svg+xml" },
+        { url: "/app-icon-192.png", sizes: "192x192", type: "image/png" }
+      ],
+      shortcut: "/app-icon.svg"
+    },
     appleWebApp: {
       capable: true,
       title: negocioNombre
-    },
-    icons: {
-      apple: "/api/logo",
-      icon: "/api/logo",
-      shortcut: "/api/logo"
     }
   };
 }
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf9f6" },
-    { media: "(prefers-color-scheme: dark)", color: "#121212" }
+    { media: "(prefers-color-scheme: light)", color: "#f2f5fb" },
+    { media: "(prefers-color-scheme: dark)", color: "#101827" }
   ],
   width: "device-width",
   initialScale: 1,

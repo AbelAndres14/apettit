@@ -55,14 +55,18 @@ model Venta {
   cambioPendiente Boolean @default(false)
   cambioMonto     Decimal @default(0)
   observaciones String?
+  eliminadoEn   DateTime?
+  estadoAnterior EstadoVenta?
 
   cliente  Cliente        @relation(fields: [clienteId], references: [id])
   detalles DetalleVenta[]
   pagos    Pago[]
+  pedidos  Pedido[]
 
   @@index([fecha])
   @@index([clienteId])
   @@index([estado])
+  @@index([eliminadoEn])
 }
 
 model DetalleVenta {
@@ -70,6 +74,7 @@ model DetalleVenta {
   ventaId        Int
   productoId     Int
   cantidad       Int
+  piezasPorUnidad Int    @default(1)
   precioUnitario Decimal
   costoUnitario  Decimal
   subtotal       Decimal
@@ -101,16 +106,23 @@ model Pedido {
   clienteId    Int
   productoId   Int
   piezas       Int
+  piezasPorUnidad Int       @default(1)
   estado       EstadoPedido @default(PENDIENTE)
+  entregadoEn  DateTime?
+  ventaId      Int?
+  grupoId      String?
   notas        String?
 
   cliente  Cliente  @relation(fields: [clienteId], references: [id])
   producto Producto @relation(fields: [productoId], references: [id])
+  venta    Venta?   @relation(fields: [ventaId], references: [id], onDelete: SetNull)
 
   @@index([fechaEntrega])
   @@index([clienteId])
   @@index([productoId])
   @@index([estado])
+  @@index([grupoId])
+  @@index([ventaId])
 }
 
 model MovimientoInventario {
@@ -191,6 +203,7 @@ enum MetodoPago {
 enum EstadoPedido {
   PENDIENTE
   CANCELADO
+  ENTREGADO
 }
 
 enum TipoMovimiento {

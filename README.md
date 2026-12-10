@@ -7,14 +7,15 @@ La app esta construida como PWA con Next.js, React, Prisma y SQLite. El acceso a
 ## Funciones principales
 
 - **Inicio:** resumen operativo con credito por cobrar, cambios pendientes, ventas del dia, clientes y productos.
-- **Ventas:** registro de ventas de contado o credito, forma de pago, piezas, producto y cambio pendiente por entregar.
-- **Credito:** registro manual de deuda, pago por ticket, liquidacion de deuda, eliminacion con confirmacion y filtros.
+- **Ventas:** registro de ventas de contado o credito, forma de pago, piezas, producto y cambio pendiente por entregar. Permite eliminar ventas con confirmacion, consultar el historial de eliminadas y recuperarlas conservando sus datos y pagos.
+- **Credito:** registro manual de deuda con abono inicial opcional y forma de pago, pago por ticket, liquidacion de deuda, eliminacion con confirmacion y filtros.
 - **Cambios:** listado de cambios pendientes por entregar y marcado de cambio entregado.
 - **Clientes:** alta, busqueda, edicion, historial, estado de cuenta y eliminacion.
 - **Productos:** catalogo simple de productos vendidos, con precio de venta.
-- **Pedidos:** registro de encargos por cliente, producto, piezas y fecha de entrega; pueden convertirse despues en venta o credito.
+- **Docenas:** cuando el nombre del producto incluye "docena", la cantidad de ventas y creditos representa docenas y el precio corresponde a cada docena. Por ejemplo, 4 docenas equivalen a 48 piezas en el resumen diario y los reportes. Cada venta conserva su equivalencia aunque despues se cambie el nombre del producto.
+- **Pedidos:** registro de encargos por cliente, producto, cantidad y fecha de entrega; pueden vincularse despues a una venta o credito sin duplicarse. Las ventas y creditos con fecha de entrega crean su pedido pendiente. Inicio muestra los proximos pedidos, con cliente, producto, cantidad, fecha y avisos de entregas para hoy o atrasadas. Se pueden marcar como entregados sin modificar sus cobros.
 - **Estado de cuenta:** vista publica por token, movimientos agrupados por fecha, pagos, creditos, cambios pendientes, deposito y exportacion.
-- **Reportes:** ventas por dia, cobrado vs credito, cambios pendientes, clientes que mas compran, clientes que mas deben, pagos por periodo, forma de pago y corte del periodo.
+- **Reportes:** ventas por dia, cobrado vs credito, listado completo de ventas del periodo con abonado y saldo, cambios pendientes, clientes que mas deben, pagos por periodo, forma de pago y corte del periodo.
 - **Configuracion:** datos del negocio, logo, datos bancarios, tema claro/oscuro/sistema, seguridad, notificaciones y auditoria.
 - **Notificaciones:** push web para recordatorios de saldo pendiente.
 - **APIs para automatizacion:** endpoints protegidos para N8N/Evolution API.

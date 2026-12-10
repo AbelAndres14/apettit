@@ -1,17 +1,20 @@
 import Link from "next/link";
+import { EliminarVentaButton } from "@/app/ventas/EliminarVentaButton";
 import {
   Banknote,
   CalendarDays,
   ChartNoAxesColumnIncreasing,
+  Check,
   CreditCard,
   HandCoins,
   Home,
   ReceiptText,
   Search,
-  Trophy,
   Wallet
 } from "@/components/AppIcon";
-import { formatMoney, formatPercent, formatTicketId } from "@/lib/formatters";
+import { formatCantidadVenta, formatMoney, formatPercent, formatTicketId, shortDateTimeFormatter } from "@/lib/formatters";
+import { ChartNoAxesCombined, TrendingUp } from "@/components/AppIcon";
+import { SectionIcon } from "@/components/SectionIcon";
 import { obtenerReporteData } from "@/lib/reportes";
 import { dateInputValue } from "@/lib/timezone";
 
@@ -31,15 +34,14 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
     efectivo,
     efectivoPct,
     listaDeudores,
-    maxCliente,
     maxDia,
     maxPagoDia,
     pagosPorDia,
     pagosPorMetodo,
+    pedidosEntregados,
     piezasVendidas,
     since,
     ticketPromedio,
-    topClientes,
     totalCambiosPendientes,
     totalPorMetodo,
     totalVentas,
@@ -53,15 +55,14 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
     ["Ventas registradas", formatMoney(totalVentas)],
     ["Pagos recibidos", formatMoney(cobrado)],
     ["Crédito generado", formatMoney(creditoGenerado)],
-    ["Cambios pendientes", formatMoney(totalCambiosPendientes)]
+    ["Cambios pendientes", formatMoney(totalCambiosPendientes)],
+    ["Pedidos entregados", String(pedidosEntregados.length)]
   ];
 
   return (
     <main className="app-page">
       <header className="flex items-center gap-4 rounded-[2rem] bg-white p-4 shadow-sm">
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]" aria-hidden="true">
-          <ChartNoAxesColumnIncreasing className="size-7" />
-        </span>
+        <SectionIcon icon={ChartNoAxesCombined} accent={TrendingUp} tone="violet" />
         <div className="min-w-0 flex-1">
           <p className="ui-label">Reportes</p>
           <h1 className="truncate text-3xl font-bold text-[var(--brand)]">Análisis</h1>
@@ -183,34 +184,79 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
         )}
       </section>
 
-      <section className="grid gap-3 md:grid-cols-2">
-        <article className="grid gap-3 rounded-[1.75rem] bg-white p-4 shadow-sm">
-          <h2 className="inline-flex items-center gap-2 text-xl font-bold text-[var(--brand)]">
-            <Trophy aria-hidden="true" className="size-5 text-[var(--primary)]" />
-            Clientes que más compran
-          </h2>
-          {topClientes.length === 0 ? (
-            <p className="ui-label">Todavía no hay ventas en este rango.</p>
-          ) : (
-            topClientes.map((cliente, index) => (
-              <div className="grid gap-1" key={cliente.nombre}>
-                <div className="flex items-start justify-between gap-3 text-sm">
-                  <span>
-                    <strong className="text-[var(--text-main)]">
-                      {index + 1}. {cliente.nombre}
-                    </strong>
-                    <span className="ui-label block">{cliente.compras} compras · ticket {formatMoney(cliente.promedio)}</span>
-                  </span>
-                  <strong>{formatMoney(cliente.total)}</strong>
+      <section className="grid gap-3 rounded-[1.75rem] bg-white p-4 shadow-sm">
+        <h2 className="inline-flex items-center gap-2 text-xl font-bold text-[var(--brand)]">
+          <Check aria-hidden="true" className="size-5 text-emerald-700" />
+          Pedidos entregados del periodo
+        </h2>
+        {pedidosEntregados.length === 0 ? (
+          <p className="ui-label">No hay pedidos entregados en este rango.</p>
+        ) : (
+          pedidosEntregados.map((pedido) => {
+            const venta = pedido.venta;
+            const total = venta ? Number(venta.total) : 0;
+            const pagado = venta ? venta.pagos.reduce((sum, pago) => sum + Number(pago.monto), 0) : 0;
+            const saldo = Math.max(0, total - pagado);
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--app-bg)] p-4" key={pedido.id}>
+                <div className="min-w-0">
+                  <strong className="block text-[var(--text-main)]">{pedido.cliente.nombre}</strong>
+                  <span className="ui-label">{pedido.producto.nombre} · {formatCantidadVenta(pedido.piezas, pedido.piezasPorUnidad)}</span>
                 </div>
-                <div className="h-3 rounded-full bg-[var(--primary-soft)]">
-                  <div className="h-3 rounded-full bg-[var(--primary)]" style={{ width: barWidth(cliente.total, maxCliente) }} />
+                <div className="text-right text-sm">
+                  <strong className={`block ${!venta || saldo > 0 ? "text-amber-700" : "text-emerald-700"}`}>{!venta ? "Sin venta" : saldo > 0 ? `Saldo ${formatMoney(saldo)}` : "Pagado"}</strong>
+                  <span className="ui-label">{venta ? `Ticket ${formatTicketId(venta.id)}` : "Pedido entregado"}</span>
                 </div>
               </div>
-            ))
-          )}
-        </article>
+            );
+          })
+        )}
+      </section>
 
+      <section className="grid gap-3 rounded-[1.75rem] bg-white p-4 shadow-sm">
+        <article className="grid gap-3">
+          <h2 className="inline-flex items-center gap-2 text-xl font-bold text-[var(--brand)]">
+            <ReceiptText aria-hidden="true" className="size-5 text-[var(--primary)]" />
+            Todas las ventas del periodo
+          </h2>
+          {ventas.length === 0 ? (
+            <p className="ui-label">Todavía no hay ventas en este rango.</p>
+          ) : ventas.map((venta) => {
+              const pagado = venta.pagos.reduce((sum, pago) => sum + Number(pago.monto), 0);
+              const saldo = Math.max(0, Number(venta.total) - pagado);
+              return (
+                <article className="grid gap-3 rounded-2xl bg-[var(--app-bg)] p-4" key={venta.id}>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-[var(--text-main)]">{venta.cliente.nombre}</h3>
+                      <p className="ui-label">Ticket {formatTicketId(venta.id)} · {shortDateTimeFormatter.format(venta.fecha)}</p>
+                    </div>
+                    <span className={`rounded-full px-3 py-1 text-sm font-bold ${saldo > 0 ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>
+                      {saldo > 0 ? "Pendiente" : "Pagada"}
+                    </span>
+                  </div>
+                  <p className="text-sm text-[var(--text-muted)]">
+                    {venta.detalles.map((detalle) => `${detalle.producto.nombre} · ${formatCantidadVenta(detalle.cantidad, detalle.piezasPorUnidad)}`).join(", ") || venta.observaciones || "Venta"}
+                  </p>
+                  <div className="grid grid-cols-3 gap-2 text-sm">
+                    <div><span className="ui-label block">Total</span><strong>{formatMoney(Number(venta.total))}</strong></div>
+                    <div><span className="ui-label block">Abonado</span><strong className="text-emerald-700">{formatMoney(pagado)}</strong></div>
+                    <div><span className="ui-label block">Saldo</span><strong className={saldo > 0 ? "text-red-700" : "text-emerald-700"}>{formatMoney(saldo)}</strong></div>
+                  </div>
+                  <div className="flex justify-end">
+                    <EliminarVentaButton
+                      ventaId={venta.id}
+                      total={formatMoney(Number(venta.total))}
+                      redirectTo={`/reportes?desde=${dateInputValue(since)}&hasta=${dateInputValue(until)}`}
+                    />
+                  </div>
+                </article>
+              );
+            })}
+        </article>
+      </section>
+
+      <section className="grid gap-3 md:grid-cols-2">
         <article className="grid gap-3 rounded-[1.75rem] bg-white p-4 shadow-sm">
           <h2 className="inline-flex items-center gap-2 text-xl font-bold text-[var(--brand)]">
             <Wallet aria-hidden="true" className="size-5 text-red-700" />

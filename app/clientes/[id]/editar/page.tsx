@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { editarCliente } from "../../actions";
 import { ArrowLeft, Pencil, Phone, Save, User } from "@/components/AppIcon";
+import { ContactRound } from "@/components/AppIcon";
+import { SectionIcon } from "@/components/SectionIcon";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -18,9 +20,7 @@ export default async function EditarClientePage({ params }: { params: Promise<{ 
   return (
     <main className="app-page">
       <header className="flex items-center gap-4 rounded-[2rem] bg-white p-4 shadow-sm">
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]" aria-hidden="true">
-          <Pencil className="size-7" />
-        </span>
+        <SectionIcon icon={ContactRound} accent={Pencil} tone="blue" />
         <div className="min-w-0 flex-1">
           <p className="ui-label">Clientes</p>
           <h1 className="truncate text-3xl font-bold text-[var(--brand)]">Editar cliente</h1>

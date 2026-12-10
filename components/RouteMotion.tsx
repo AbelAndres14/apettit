@@ -12,7 +12,7 @@ export function RouteMotion({ children }: { children: ReactNode }) {
       <motion.div
         animate={{ opacity: 1, y: 0, scale: 1 }}
         key={pathname}
-        initial={{ opacity: 0, y: 10, scale: 0.985 }}
+        initial={false}
         transition={{ duration: 0.32, ease: [0.2, 0, 0, 1] }}
       >
         {children}

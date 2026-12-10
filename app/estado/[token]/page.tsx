@@ -10,7 +10,7 @@ import { DownloadStatementButton } from "@/components/DownloadStatementButton";
 import { ShareStatementButton } from "@/components/ShareStatementButton";
 import { getConfiguracion } from "@/lib/configuracion";
 import { db } from "@/lib/db";
-import { formatTicketId, mediumDateFormatter, moneyFormatter, shortDateTimeFormatter, timeFormatter } from "@/lib/formatters";
+import { formatCantidadVenta, formatTicketId, mediumDateFormatter, moneyFormatter, shortDateTimeFormatter, timeFormatter } from "@/lib/formatters";
 import { publicEstadoUrl } from "@/lib/public-url";
 import { saldoVentas } from "@/lib/saldos";
 import { isValidSessionToken, SESSION_COOKIE } from "@/lib/session";
@@ -53,7 +53,7 @@ export default async function EstadoPublicoPage({ params, searchParams }: { para
   const configSerialized = serialize(config);
 
   const pagos = await db.pago.findMany({
-    where: { venta: { clienteId: cliente.id } },
+    where: { venta: { clienteId: cliente.id, estado: { not: "CANCELADA" } } },
     include: { venta: { include: { detalles: { include: { producto: true } } } } },
     orderBy: { fecha: "asc" }
   });
@@ -63,7 +63,9 @@ export default async function EstadoPublicoPage({ params, searchParams }: { para
       id: `venta-${venta.id}`,
       fecha: venta.fecha,
       folio: `Ticket ID ${ticketId(venta.id)}`,
-      concepto: venta.detalles[0] ? `${venta.detalles[0].producto.nombre} x ${venta.detalles[0].cantidad}` : venta.observaciones || "Venta",
+      concepto: venta.detalles.length
+        ? venta.detalles.map((detalle) => `${detalle.producto.nombre} · ${formatCantidadVenta(detalle.cantidad, detalle.piezasPorUnidad)}`).join(", ")
+        : venta.observaciones || "Venta",
       detalle: `Cargo - ${venta.estado.toLowerCase()}`,
       monto: Number(venta.total),
       tipo: "cargo" as const
@@ -72,7 +74,9 @@ export default async function EstadoPublicoPage({ params, searchParams }: { para
       id: `pago-${pago.id}`,
       fecha: pago.fecha,
       folio: `Ref. pago ID ${ticketId(pago.id)} - ticket ID ${ticketId(pago.ventaId)}`,
-      concepto: pago.venta.detalles[0]?.producto.nombre || pago.venta.observaciones || "Pago",
+      concepto: pago.venta.detalles.length
+        ? pago.venta.detalles.map((detalle) => detalle.producto.nombre).join(", ")
+        : pago.venta.observaciones || "Pago",
       detalle: `Abono - ${pago.metodo.toLowerCase()}`,
       monto: -Number(pago.monto),
       tipo: "abono" as const
