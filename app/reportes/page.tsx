@@ -12,7 +12,7 @@ import {
   Search,
   Wallet
 } from "@/components/AppIcon";
-import { formatCantidadVenta, formatMoney, formatPercent, formatTicketId, shortDateTimeFormatter } from "@/lib/formatters";
+import { formatCantidadVenta, formatMoney, formatPercent, formatTicketId, mediumDateFormatter, shortDateTimeFormatter } from "@/lib/formatters";
 import { ChartNoAxesCombined, TrendingUp } from "@/components/AppIcon";
 import { SectionIcon } from "@/components/SectionIcon";
 import { obtenerReporteData } from "@/lib/reportes";
@@ -38,6 +38,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
     maxPagoDia,
     pagosPorDia,
     pagosPorMetodo,
+    pedidosPorEntregar,
     pedidosEntregados,
     piezasVendidas,
     since,
@@ -56,6 +57,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
     ["Pagos recibidos", formatMoney(cobrado)],
     ["Crédito generado", formatMoney(creditoGenerado)],
     ["Cambios pendientes", formatMoney(totalCambiosPendientes)],
+    ["Pedidos por entregar", String(pedidosPorEntregar.length)],
     ["Pedidos entregados", String(pedidosEntregados.length)]
   ];
 
@@ -90,6 +92,36 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
           Aplicar
         </button>
       </form>
+
+      <section className="grid gap-3 rounded-[1.75rem] bg-white p-4 shadow-sm" aria-label="Resumen de todo lo vendido">
+        <div>
+          <p className="ui-label">Resumen del periodo</p>
+          <h2 className="text-xl font-bold text-[var(--brand)]">Todo lo vendido en tickets</h2>
+          <p className="ui-label mt-1">Incluye tickets pagados, fiados y parcialmente pagados.</p>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <article className="rounded-2xl bg-[var(--app-bg)] p-4">
+            <p className="ui-label">Total vendido</p>
+            <p className="mt-1 text-2xl font-bold text-[var(--brand)]">{formatMoney(totalVentas)}</p>
+            <p className="ui-label">{ventas.length} tickets</p>
+          </article>
+          <article className="rounded-2xl bg-emerald-50 p-4 dark:bg-emerald-950/30">
+            <p className="ui-label">Total cobrado</p>
+            <p className="mt-1 text-2xl font-bold text-emerald-700 dark:text-emerald-300">{formatMoney(cobrado)}</p>
+            <p className="ui-label">Pagos registrados</p>
+          </article>
+          <article className="rounded-2xl bg-red-50 p-4 dark:bg-red-950/30">
+            <p className="ui-label">Pendiente por cobrar</p>
+            <p className="mt-1 text-2xl font-bold text-red-700 dark:text-red-300">{formatMoney(creditoGenerado)}</p>
+            <p className="ui-label">Fiado o parcial</p>
+          </article>
+          <article className="rounded-2xl bg-[var(--app-bg)] p-4">
+            <p className="ui-label">Piezas vendidas</p>
+            <p className="mt-1 text-2xl font-bold text-[var(--brand)]">{piezasVendidas}</p>
+            <p className="ui-label">En todos los tickets</p>
+          </article>
+        </div>
+      </section>
 
       <section className="grid grid-cols-2 gap-3" aria-label="Resumen">
         <article className="rounded-[1.75rem] bg-white p-4 shadow-sm">
@@ -206,6 +238,36 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
                 <div className="text-right text-sm">
                   <strong className={`block ${!venta || saldo > 0 ? "text-amber-700" : "text-emerald-700"}`}>{!venta ? "Sin venta" : saldo > 0 ? `Saldo ${formatMoney(saldo)}` : "Pagado"}</strong>
                   <span className="ui-label">{venta ? `Ticket ${formatTicketId(venta.id)}` : "Pedido entregado"}</span>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </section>
+
+      <section className="grid gap-3 rounded-[1.75rem] bg-white p-4 shadow-sm">
+        <h2 className="inline-flex items-center gap-2 text-xl font-bold text-[var(--brand)]">
+          <CalendarDays aria-hidden="true" className="size-5 text-[var(--primary)]" />
+          Pedidos por entregar
+        </h2>
+        <p className="ui-label">Incluye las entregas pendientes dentro del rango seleccionado, aunque todavía no se hayan entregado.</p>
+        {pedidosPorEntregar.length === 0 ? (
+          <p className="ui-label">No hay pedidos pendientes por entregar en este rango.</p>
+        ) : (
+          pedidosPorEntregar.map((pedido) => {
+            const venta = pedido.venta;
+            const total = venta ? Number(venta.total) : Number(pedido.producto.precioVenta) * pedido.piezas;
+            const pagado = venta ? venta.pagos.reduce((sum, pago) => sum + Number(pago.monto), 0) : 0;
+            const saldo = Math.max(0, total - pagado);
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--app-bg)] p-4" key={pedido.id}>
+                <div className="min-w-0">
+                  <strong className="block text-[var(--text-main)]">{pedido.cliente.nombre}</strong>
+                  <span className="ui-label">{pedido.producto.nombre} · {formatCantidadVenta(pedido.piezas, pedido.piezasPorUnidad)} · Entrega {mediumDateFormatter.format(pedido.fechaEntrega)}</span>
+                </div>
+                <div className="text-right text-sm">
+                  <strong className={`block ${!venta || saldo > 0 ? "text-amber-700" : "text-emerald-700"}`}>{venta ? `Total ${formatMoney(total)}` : `Estimado ${formatMoney(total)}`}</strong>
+                  <span className="ui-label">{venta ? `Ticket ${formatTicketId(venta.id)} · Cobrado ${formatMoney(pagado)} · Saldo ${formatMoney(saldo)}` : "Sin ticket todavía"}</span>
                 </div>
               </div>
             );

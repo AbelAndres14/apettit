@@ -15,7 +15,7 @@ export async function obtenerReporteData(params: { desde?: string; hasta?: strin
   const days = Math.max(1, Math.min(60, Math.ceil((until.getTime() - since.getTime()) / 86400000) + 1));
   const range = { gte: since, lte: until };
 
-  const [ventas, pagos, detalles, ventasPendientes, cambiosPendientes, pedidosEntregados] = await Promise.all([
+  const [ventas, pagos, detalles, ventasPendientes, cambiosPendientes, pedidosEntregados, pedidosPorEntregar] = await Promise.all([
     db.venta.findMany({
       where: { fecha: range, estado: { not: "CANCELADA" } },
       include: { cliente: true, pagos: true, detalles: { include: { producto: true } } },
@@ -39,6 +39,16 @@ export async function obtenerReporteData(params: { desde?: string; hasta?: strin
       where: { estado: EstadoPedido.ENTREGADO, entregadoEn: range },
       include: { cliente: true, producto: true, venta: { include: { pagos: true } } },
       orderBy: { entregadoEn: "desc" },
+      take: 100
+    }),
+    db.pedido.findMany({
+      where: {
+        fechaEntrega: range,
+        estado: EstadoPedido.PENDIENTE,
+        OR: [{ ventaId: null }, { venta: { estado: { not: "CANCELADA" } } }]
+      },
+      include: { cliente: true, producto: true, venta: { include: { pagos: true } } },
+      orderBy: [{ fechaEntrega: "asc" }, { fechaPedido: "asc" }],
       take: 100
     })
   ]);
@@ -102,6 +112,7 @@ export async function obtenerReporteData(params: { desde?: string; hasta?: strin
     maxPagoDia,
     pagosPorDia,
     pagosPorMetodo,
+    pedidosPorEntregar,
     pedidosEntregados,
     piezasVendidas,
     since,
