@@ -52,13 +52,28 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
     ventasPorDia
   } = await obtenerReporteData(params);
 
+  const pedidosEntregadosAgrupados = pedidosEntregados.reduce<Array<{
+    clave: string;
+    pedido: (typeof pedidosEntregados)[number];
+    productos: (typeof pedidosEntregados)[number][];
+  }>>((grupos, pedido) => {
+    const clave = pedido.ventaId ? `venta-${pedido.ventaId}` : `pedido-${pedido.id}`;
+    const grupo = grupos.find((item) => item.clave === clave);
+    if (grupo) {
+      grupo.productos.push(pedido);
+    } else {
+      grupos.push({ clave, pedido, productos: [pedido] });
+    }
+    return grupos;
+  }, []);
+
   const corte = [
     ["Ventas registradas", formatMoney(totalVentas)],
     ["Pagos recibidos", formatMoney(cobrado)],
     ["Crédito generado", formatMoney(creditoGenerado)],
     ["Cambios pendientes", formatMoney(totalCambiosPendientes)],
     ["Pedidos por entregar", String(pedidosPorEntregar.length)],
-    ["Pedidos entregados", String(pedidosEntregados.length)]
+    ["Pedidos entregados", String(pedidosEntregadosAgrupados.length)]
   ];
 
   return (
@@ -221,19 +236,24 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
           <Check aria-hidden="true" className="size-5 text-emerald-700" />
           Pedidos entregados del periodo
         </h2>
-        {pedidosEntregados.length === 0 ? (
+        {pedidosEntregadosAgrupados.length === 0 ? (
           <p className="ui-label">No hay pedidos entregados en este rango.</p>
         ) : (
-          pedidosEntregados.map((pedido) => {
+          pedidosEntregadosAgrupados.map((grupo) => {
+            const pedido = grupo.pedido;
             const venta = pedido.venta;
             const total = venta ? Number(venta.total) : 0;
             const pagado = venta ? venta.pagos.reduce((sum, pago) => sum + Number(pago.monto), 0) : 0;
             const saldo = Math.max(0, total - pagado);
             return (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--app-bg)] p-4" key={pedido.id}>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--app-bg)] p-4" key={grupo.clave}>
                 <div className="min-w-0">
                   <strong className="block text-[var(--text-main)]">{pedido.cliente.nombre}</strong>
-                  <span className="ui-label">{pedido.producto.nombre} · {formatCantidadVenta(pedido.piezas, pedido.piezasPorUnidad)}</span>
+                  <div className="grid gap-1">
+                    {grupo.productos.map((producto) => (
+                      <span className="ui-label" key={producto.id}>• {producto.producto.nombre} · {formatCantidadVenta(producto.piezas, producto.piezasPorUnidad)}</span>
+                    ))}
+                  </div>
                 </div>
                 <div className="text-right text-sm">
                   <strong className={`block ${!venta || saldo > 0 ? "text-amber-700" : "text-emerald-700"}`}>{!venta ? "Sin venta" : saldo > 0 ? `Saldo ${formatMoney(saldo)}` : "Pagado"}</strong>
